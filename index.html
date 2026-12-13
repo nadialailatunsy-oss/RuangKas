@@ -12,6 +12,8 @@
 <body>
 <div class="wrap">
 <header><h1>RuangKas</h1><p>Catat pengeluaran, termin, dan tagihan proyek. Lihat sisa anggaran.</p></header>
+
+<!-- LAYAR 1: pilih proyek -->
 <div id="home" class="hv">
 <div class="scene" aria-hidden="true"><svg viewBox="0 0 920 220" focusable="false">
 <circle class="sv-ink" cx="820" cy="48" r="20" opacity=".9"/><circle class="sv-bg" cx="830" cy="42" r="18"/>
@@ -34,29 +36,39 @@
 </svg></div>
 <h2>Proyek</h2>
 <p class="homehint">Pilih proyek untuk melihat progres dan mencatat pengeluaran. Batang = biaya terpakai, garis biru = progres pekerjaan.</p>
-<div class="plist" id="tabs-list"></div>
-<details style="margin-top:18px"><summary>Tambah proyek baru</summary>
+<details class="add" id="addbox"><summary>Tambah proyek baru</summary>
+<div class="panel">
 <label for="pn">Nama proyek</label><input type="text" id="pn" placeholder="Contoh: Toko Sepatu Dago">
 <label for="pa">Anggaran (Rp)</label><input type="number" id="pa" min="1" inputmode="numeric" placeholder="250000000">
-<button class="btn ghost" type="button" id="addp" style="max-width:240px">Tambah proyek</button></details>
+<button class="btn" type="button" id="addp">Simpan proyek</button>
+</div></details>
+<div class="plist" id="tabs-list"></div>
+<div class="store" id="store">
+<b>Penyimpanan</b>
+<div id="storeinfo"></div>
+<div class="row"><button class="btn ghost" id="csv" hidden>Unduh CSV</button><button class="btn ghost" id="reset">Kembalikan data contoh</button></div>
+</div>
 </div>
 
-<button class="back dv" id="back" type="button" hidden>&larr; Semua proyek</button>
-<section id="sum" class="dv" hidden></section>
-
-<div class="cols2 dv" hidden>
-<div class="panel"><h2>Termin pembayaran klien</h2><div class="msum" id="tsum"></div><div id="tlist"></div>
-<details><summary>Tambah termin</summary><label for="tn">Nama termin</label><input type="text" id="tn" placeholder="Contoh: Termin 2">
-<label for="tj">Jumlah (Rp)</label><input type="number" id="tj" min="1" inputmode="numeric">
-<label for="tt">Jatuh tempo</label><input type="date" id="tt">
-<label for="ts">Tagih saat progres (%), opsional</label><input type="number" id="ts" min="0" max="100" inputmode="numeric">
-<button class="btn ghost" type="button" id="addt" style="max-width:240px">Tambah termin</button></details></div>
-<div class="panel"><h2>Tagihan bon</h2><div class="msum" id="bsum"></div><div id="blist"></div>
-<p class="homehint" style="margin:10px 0 0">Untuk mencatat bon baru: isi formulir pengeluaran, lalu centang "Belum dibayar".</p></div>
+<!-- LAYAR 2: menu proyek -->
+<div class="mv" hidden>
+<button class="back" id="back" type="button"><span aria-hidden="true">&larr;</span> Semua proyek</button>
+<section id="sum"></section>
+<div class="panel" id="progpanel">
+<div class="prow"><h2 style="margin:0">Progres pekerjaan</h2><b id="pv"></b></div>
+<label for="prog" style="margin-top:6px">Geser sesuai progres lapangan, lalu bandingkan dengan biaya</label>
+<input type="range" id="prog" min="0" max="100" step="1">
 </div>
-<div class="cols dv" hidden>
-<div>
-<form class="panel" id="form" autocomplete="off">
+<h2 class="menuh">Mau buka yang mana?</h2>
+<div class="menu" id="menu"></div>
+</div>
+
+<!-- LAYAR 3: isi sesuai tombol yang dipilih -->
+<div class="sv" hidden>
+<button class="back" id="back2" type="button"><span aria-hidden="true">&larr;</span> Kembali ke menu proyek</button>
+<div id="strip"></div>
+
+<form class="panel narrow" id="s-catat" autocomplete="off" hidden>
 <h2>Catat pengeluaran</h2>
 <div class="seg" id="seg" role="group" aria-label="Jenis pengeluaran"></div>
 <div class="chips" id="chips"></div>
@@ -73,25 +85,28 @@
 <div id="bonbox" hidden><label for="tempo">Jatuh tempo bayar</label><input type="date" id="tempo"></div>
 <button class="btn" type="submit">Catat pengeluaran</button>
 </form>
-<div class="panel" style="margin-top:16px">
-<div class="prow"><h2 style="margin:0">Progres pekerjaan</h2><b id="pv"></b></div>
-<label for="prog" style="margin-top:6px">Geser sesuai progres lapangan, lalu bandingkan dengan biaya</label>
-<input type="range" id="prog" min="0" max="100" step="1">
 
-</div>
-</div>
-
-<div class="panel">
+<div class="panel" id="s-riwayat" hidden>
 <h2>Riwayat pengeluaran</h2>
 <div class="filters" id="filters" role="group" aria-label="Filter jenis"></div>
 <div class="scroll"><table><thead><tr><th>Tanggal</th><th>Item</th><th>Jenis</th><th class="n">Biaya</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-<div class="store" id="store">
-<b>Penyimpanan</b>
-<div id="storeinfo"></div>
-<div class="row"><button class="btn ghost" id="csv" hidden>Unduh CSV</button><button class="btn ghost" id="reset">Kembalikan data contoh</button></div>
+</div>
+
+<div class="panel narrow" id="s-termin" hidden>
+<h2>Termin pembayaran klien</h2><div class="msum" id="tsum"></div><div id="tlist"></div>
+<details class="add2"><summary>Tambah termin</summary><label for="tn">Nama termin</label><input type="text" id="tn" placeholder="Contoh: Termin 2">
+<label for="tj">Jumlah (Rp)</label><input type="number" id="tj" min="1" inputmode="numeric">
+<label for="tt">Jatuh tempo</label><input type="date" id="tt">
+<label for="ts">Tagih saat progres (%), opsional</label><input type="number" id="ts" min="0" max="100" inputmode="numeric">
+<button class="btn" type="button" id="addt">Simpan termin</button></details>
+</div>
+
+<div class="panel narrow" id="s-bon" hidden>
+<h2>Tagihan bon</h2><div class="msum" id="bsum"></div><div id="blist"></div>
+<button class="btn" type="button" data-bonnew="1">+ Catat bon baru</button>
 </div>
 </div>
-</div>
+
 </div>
 <div id="toasts" aria-live="polite"></div>
 

@@ -28,7 +28,7 @@ function seed(){
 function load(){try{const r=localStorage.getItem(KEY);if(r){const s=JSON.parse(r);if(s&&s.proyek&&s.proyek.length){s.proyek.forEach(p=>{p.termin=p.termin||[];p.tagihan=p.tagihan||[]});return s}}}catch(e){}return seed()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
-let S=load(),filter="semua",grup="material",resetArmed=false,view="home";
+let S=load(),filter="semua",grup="material",resetArmed=false,view="home",sec="catat";
 const cur=()=>S.proyek.find(p=>p.id===S.aktif)||S.proyek[0];
 
 function hitung(p){
@@ -81,7 +81,9 @@ function renderList(){
 const tgl=s=>s.split("-").reverse().join("/");
 const hari=s=>Math.round((new Date(s+"T00:00:00")-new Date(today()+"T00:00:00"))/864e5);
 function badge(x,siap){if(x.lunas)return["Lunas","ok"];const h=hari(x.tempo);if(h<0)return[`Terlambat ${-h} hari`,"bad"];if(siap)return["Siap ditagih","warn"];if(h<=7)return[h===0?"Jatuh tempo hari ini":`${h} hari lagi`,"warn"];return[`${h} hari lagi`,""]}
-function alertCount(p){return p.termin.filter(x=>!x.lunas&&(hari(x.tempo)<=3||(x.syarat&&p.progres>=x.syarat))).length+p.tagihan.filter(x=>!x.lunas&&hari(x.tempo)<=3).length}
+function alertT(p){return p.termin.filter(x=>!x.lunas&&(hari(x.tempo)<=3||(x.syarat&&p.progres>=x.syarat))).length}
+function alertB(p){return p.tagihan.filter(x=>!x.lunas&&hari(x.tempo)<=3).length}
+function alertCount(p){return alertT(p)+alertB(p)}
 function mrow(x,k,sub,siap){const[l,c]=badge(x,siap);return `<div class="mrow"><div class="mt"><b>${esc(k==="t"?x.nama:x.kepada)}</b><small>${esc(sub)}</small></div><div class="mamt">${rp(x.jumlah)}</div><div class="mact"><span class="bd ${c}">${l}</span><button class="mini" data-lunas="${k}:${x.id}">${x.lunas?"Batalkan lunas":k==="t"?"Tandai sudah diterima":"Tandai sudah dibayar"}</button><button class="x" data-dm="${k}:${x.id}" aria-label="Hapus">&times;</button></div></div>`}
 function renderMoney(){
   const p=cur(),o=(a,b)=>a.tempo.localeCompare(b.tempo);
@@ -92,8 +94,29 @@ function renderMoney(){
   $("#bsum").textContent=p.tagihan.length?`Belum dibayar ${rp(bb)}.`:"";
   $("#blist").innerHTML=p.tagihan.length?p.tagihan.slice().sort(o).map(x=>mrow(x,"b",`${x.ket}, jatuh tempo ${tgl(x.tempo)}`,false)).join(""):`<div class="empty">Belum ada bon. Semua pembelian sudah dibayar.</div>`;
 }
-function show(){const d=view==="detail";document.querySelectorAll(".dv").forEach(e=>e.hidden=!d);document.querySelectorAll(".hv").forEach(e=>e.hidden=d)}
-function render(){renderTabs();renderSum();renderList();renderMoney();preview();show()}
+function renderMenu(){
+  const p=cur(),tt=p.termin.reduce((a,x)=>a+x.jumlah,0),tr=p.termin.filter(x=>x.lunas).reduce((a,x)=>a+x.jumlah,0),bb=p.tagihan.filter(x=>!x.lunas).reduce((a,x)=>a+x.jumlah,0);
+  const aT=alertT(p),aB=alertB(p);
+  const M=[
+    ["catat","\u270F\uFE0F","var(--cta)","Catat pengeluaran","Tambah biaya material, properti, atau upah",0],
+    ["riwayat","\uD83D\uDCCB","var(--mat)","Riwayat pengeluaran",p.items.length+" catatan",0],
+    ["termin","\uD83D\uDCB0","var(--ok)","Termin pembayaran",tt?`Diterima ${rp(tr)} dari ${rp(tt)}`:"Belum ada termin",aT],
+    ["bon","\uD83E\uDDFE","var(--prop)","Tagihan bon",bb>0?`Belum dibayar ${rp(bb)}`:"Tidak ada bon yang belum dibayar",aB]
+  ];
+  $("#menu").innerHTML=M.map(m=>`<button type="button" class="mcard" data-menu="${m[0]}"><span class="ic" style="background:${m[2]}" aria-hidden="true">${m[1]}</span><span class="tx"><span class="tt">${m[3]}</span><span class="ds">${m[4]}</span>${m[5]?`<span class="bd warn">${m[5]} pengingat</span>`:""}</span><span class="go" aria-hidden="true">&rsaquo;</span></button>`).join("");
+}
+function renderStrip(){
+  const p=cur(),h=hitung(p),sisa=p.anggaran-h.total,c=h.st==="ok"?"":h.st;
+  $("#strip").innerHTML=`<div class="strip ${c}"><div class="sr"><b>${esc(p.nama)}</b><span class="bd ${h.st}">Biaya ${pc(h.pct)}%, progres ${p.progres}%</span></div><div class="pb"><i style="width:${Math.min(100,h.pct)}%"></i><u style="left:${Math.min(99,p.progres)}%"></u></div><div class="msum">${sisa<0?"Kelebihan":"Sisa"} ${rp(Math.abs(sisa))} dari anggaran ${rp(p.anggaran)}</div></div>`;
+}
+function go(v,s){view=v;if(s)sec=s;render();window.scrollTo(0,0)}
+function show(){
+  document.querySelectorAll(".hv").forEach(e=>e.hidden=view!=="home");
+  document.querySelectorAll(".mv").forEach(e=>e.hidden=view!=="menu");
+  document.querySelectorAll(".sv").forEach(e=>e.hidden=view!=="sec");
+  ["catat","riwayat","termin","bon"].forEach(k=>$("#s-"+k).hidden=!(view==="sec"&&sec===k));
+}
+function render(){renderTabs();renderSum();renderMenu();renderStrip();renderList();renderMoney();preview();show()}
 function preview(){
   const p=cur(),h=hitung(p),v=Number($("#jumlah").value),el=$("#hint");
   if(!(v>0)){el.className="hint";el.textContent="";return}
@@ -104,8 +127,11 @@ function preview(){
 
 document.addEventListener("click",e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.id==="back"){view="home";render();window.scrollTo(0,0)}
-  else if(t.dataset.id){S.aktif=t.dataset.id;filter="semua";view="detail";save();render();window.scrollTo(0,0)}
+  if(t.id==="back"){go("home")}
+  else if(t.id==="back2"){go("menu")}
+  else if(t.dataset.menu){go("sec",t.dataset.menu)}
+  else if(t.dataset.bonnew){go("sec","catat");$("#bon").checked=true;$("#bonbox").hidden=false;if(!$("#tempo").value){const d=new Date();d.setDate(d.getDate()+14);$("#tempo").value=d.toISOString().slice(0,10)}$("#nama").focus()}
+  else if(t.dataset.id){S.aktif=t.dataset.id;filter="semua";view="menu";save();render();window.scrollTo(0,0)}
   else if(t.dataset.g){grup=t.dataset.g;renderForm()}
   else if(t.dataset.s){$("#nama").value=t.dataset.s;$("#nama").focus()}
   else if(t.dataset.other){$("#nama").value="";$("#nama").placeholder="Ketik nama barang lainnya";$("#nama").focus()}
@@ -119,7 +145,7 @@ $("#bon").addEventListener("change",e=>{$("#bonbox").hidden=!e.target.checked;if
 $("#addt").addEventListener("click",()=>{const p=cur(),j=Number($("#tj").value),tp=$("#tt").value;if(!(j>0)||!tp){toast("Isi jumlah termin dan tanggal jatuh tempo.","bad");return}
   p.termin.push({id:uid(),nama:$("#tn").value.trim()||"Termin "+(p.termin.length+1),jumlah:j,tempo:tp,lunas:false,syarat:Number($("#ts").value)||0});
   ["tn","tj","tt","ts"].forEach(i=>$("#"+i).value="");save();render();toast("Termin ditambahkan.")});
-$("#form").addEventListener("submit",e=>{
+$("#s-catat").addEventListener("submit",e=>{
   e.preventDefault();
   const p=cur(),nama=$("#nama").value.trim(),jumlah=Number($("#jumlah").value);
   if(!nama||!(jumlah>0)){toast("Isi nama item dan biaya lebih dari 0.","bad");return}
@@ -134,7 +160,7 @@ $("#prog").addEventListener("input",e=>{const p=cur(),old=p.progres;p.progres=Nu
 $("#addp").addEventListener("click",()=>{
   const n=$("#pn").value.trim(),a=Number($("#pa").value);
   if(!n||!(a>0)){toast("Isi nama proyek dan anggaran.","bad");return}
-  const p={id:uid(),nama:n,anggaran:a,progres:0,items:[],termin:[],tagihan:[]};S.proyek.push(p);S.aktif=p.id;save();$("#pn").value="";$("#pa").value="";render();toast("Proyek ditambahkan.");
+  const p={id:uid(),nama:n,anggaran:a,progres:0,items:[],termin:[],tagihan:[]};S.proyek.push(p);S.aktif=p.id;save();$("#pn").value="";$("#pa").value="";$("#addbox").open=false;render();toast("Proyek ditambahkan.");
 });
 $("#reset").addEventListener("click",e=>{
   if(!resetArmed){resetArmed=true;e.target.textContent="Klik lagi untuk menghapus semua data";setTimeout(()=>{resetArmed=false;e.target.textContent="Kembalikan data contoh"},4000);return}
